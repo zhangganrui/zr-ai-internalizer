@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 内化器 · Internalizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* 官方 design.supabase.html 抽取的真实 tokens */
+    --bg:#1c1c1c; --panel:#1f1f1f; --surface:#242424; --surface-2:#2a2a2a;
+    --border:#2e2e2e; --border-light:#3d3d3d;
+    --text:#ededed; --muted:#a0a0a0; --dim:#707070;
+    --green:#3ecf8e; --green-hover:#3fdb96; --green-press:#34b87d; --green-ink:#00120a;
+    --brand-grad:linear-gradient(135deg,#3ecf8e 0%,#2dd4bf 100%);
+    --code:#6ee7b7; --code-bg:#15211b; --teal:#5eead4;
+    --amber:#f5a623; --red:#f56565;
+    --radius:6px; --radius-lg:12px;
+    --shadow:0 8px 30px rgba(0,0,0,.4);
+    --font:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+    --mono:'IBM Plex Mono','SF Mono',monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .app{max-width:760px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+
+  /* top bar */
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(28,28,28,.85);backdrop-filter:blur(8px);z-index:10}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:-.01em}
+  .logo{width:22px;height:22px;border-radius:5px;background:var(--brand-grad);display:flex;align-items:center;justify-content:center;color:var(--green-ink);font-weight:700;font-size:13px;font-family:var(--mono)}
+  .brand small{color:var(--dim);font-weight:400;font-family:var(--mono);font-size:12px}
+
+  /* tabs */
+  .tabs{display:flex;gap:2px;padding:0 14px;border-bottom:1px solid var(--border);background:var(--panel)}
+  .tab{padding:13px 16px;color:var(--muted);font-size:14px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;transition:.15s;user-select:none}
+  .tab:hover{color:var(--text)}
+  .tab.active{color:var(--green);border-bottom-color:var(--green)}
+
+  main{flex:1;padding:26px 22px 60px}
+  .view{display:none;animation:fade .25s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .hd{margin-bottom:6px;font-size:13px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
+  .lead{font-size:20px;font-weight:600;letter-spacing:-.02em;margin-bottom:22px}
+  .lead .em{color:var(--green)}
+
+  /* opinion card */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 20px 16px;margin-bottom:16px;transition:.2s;box-shadow:var(--shadow)}
+  .card.done{opacity:.55}
+  .card .claim{font-size:17px;font-weight:600;line-height:1.5;letter-spacing:-.01em;margin-bottom:12px}
+  .badges{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:13px}
+  .badge{font-size:12px;font-family:var(--mono);padding:3px 9px;border-radius:20px;border:1px solid var(--border-light);color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+  .badge.link{color:var(--green);border-color:rgba(62,207,142,.3);background:rgba(62,207,142,.07)}
+  .badge.conflict{color:var(--amber);border-color:rgba(245,166,35,.3);background:rgba(245,166,35,.07)}
+  .src{font-size:12.5px;color:var(--dim);margin-bottom:14px;font-family:var(--mono)}
+  .react{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .chip{padding:7px 14px;border-radius:var(--radius);border:1px solid var(--border-light);background:var(--surface-2);color:var(--muted);font-size:13px;font-weight:500;cursor:pointer;transition:.15s}
+  .chip:hover{color:var(--text);border-color:var(--dim)}
+  .chip.sel{background:var(--green);color:var(--green-ink);border-color:var(--green);font-weight:600}
+  textarea{width:100%;background:var(--bg);border:1px solid var(--border-light);border-radius:var(--radius);color:var(--text);font-family:var(--font);font-size:14px;padding:10px 12px;resize:vertical;min-height:52px;outline:none;transition:.15s}
+  textarea:focus{border-color:var(--green)}
+  .cardfoot{display:flex;justify-content:space-between;align-items:center;margin-top:11px}
+  .saved{font-size:12px;color:var(--green);font-family:var(--mono);opacity:0;transition:.3s}
+  .saved.show{opacity:1}
+  .btn{padding:8px 16px;border-radius:var(--radius);border:none;background:var(--green);color:var(--green-ink);font-weight:600;font-size:13.5px;cursor:pointer;font-family:var(--font);transition:.15s}
+  .btn:hover{background:var(--green-hover)}
+  .btn.ghost{background:transparent;border:1px solid var(--border-light);color:var(--muted)}
+  .btn.ghost:hover{color:var(--text);border-color:var(--dim)}
+
+  .done-banner{text-align:center;padding:40px 20px;color:var(--muted)}
+  .done-banner .big{font-size:22px;color:var(--green);font-weight:600;margin-bottom:8px}
+
+  /* 脉络 */
+  .thread{position:relative;padding-left:22px}
+  .thread::before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:var(--border)}
+  .node{position:relative;margin-bottom:20px}
+  .node::before{content:"";position:absolute;left:-21px;top:5px;width:11px;height:11px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px var(--bg)}
+  .node .wk{font-size:12px;font-family:var(--mono);color:var(--dim);margin-bottom:4px}
+  .node .op{font-size:15px;font-weight:500}
+  .node .meta{font-size:12.5px;color:var(--muted);margin-top:3px}
+
+  /* 投喂 / 视角 */
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px}
+  .panel + .panel{margin-top:14px}
+  .panel h3{font-size:15px;font-weight:600;margin-bottom:6px}
+  .panel p{font-size:13.5px;color:var(--muted);margin-bottom:14px}
+  .feed-input{display:flex;gap:8px}
+  .feed-input input{flex:1;background:var(--bg);border:1px solid var(--border-light);border-radius:var(--radius);color:var(--text);padding:10px 12px;font-size:14px;outline:none;font-family:var(--font)}
+  .feed-input input:focus{border-color:var(--green)}
+  .feedlist{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+  .feeditem{font-size:13px;color:var(--muted);font-family:var(--mono);padding:8px 11px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);word-break:break-all}
+  .tag-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .vtag{padding:7px 13px;border-radius:20px;border:1px solid var(--border-light);background:var(--surface-2);color:var(--muted);font-size:13px;cursor:pointer;transition:.15s}
+  .vtag.on{background:rgba(62,207,142,.12);border-color:var(--green);color:var(--green)}
+  .empty{color:var(--dim);font-size:13px;font-style:italic;padding:6px 0}
+  .footnote{text-align:center;color:var(--dim);font-size:11.5px;font-family:var(--mono);padding:18px;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><span class="logo">在</span>AI 内化器 <small>internalizer</small></div>
+    <button class="btn ghost" onclick="exportObsidian()">导出到 Obsidian</button>
+    <button class="btn ghost" onclick="resetDemo()">重置 demo</button>
+  </div>
+  <div class="tabs">
+    <div class="tab active" data-v="week">本周</div>
+    <div class="tab" data-v="thread">脉络</div>
+    <div class="tab" data-v="feed">投喂</div>
+    <div class="tab" data-v="lens">我的视角</div>
+  </div>
+
+  <main>
+    <!-- 本周 -->
+    <section class="view active" id="week">
+      <div class="hd">本周 · WEEK OF MAY 30</div>
+      <div class="lead">本周炼出 <span class="em" id="cardCount">3</span> 个观点，花 5 分钟反应一下 👇</div>
+      <div id="cards"></div>
+    </section>
+
+    <!-- 脉络 -->
+    <section class="view" id="thread">
+      <div class="hd">脉络 · YOUR EVOLVING VIEW</div>
+      <div class="lead">你的几个核心观点，正在<span class="em">越长越深</span></div>
+      <div class="thread" id="threadList"></div>
+    </section>
+
+    <!-- 投喂 -->
+    <section class="view" id="feed">
+      <div class="hd">投喂 · FEED</div>
+      <div class="lead">把心动的文章<span class="em">丢进来</span>，周末统一炼化</div>
+      <div class="panel">
+        <h3>粘贴链接</h3>
+        <p>支持文章链接，下个周末统一提炼成观点卡。</p>
+        <div class="feed-input">
+          <input id="feedUrl" placeholder="https://..." />
+          <button class="btn" onclick="addFeed()">投喂</button>
+        </div>
+        <div class="feedlist" id="feedList"></div>
+      </div>
+    </section>
+
+    <!-- 我的视角 -->
+    <section class="view" id="lens">
+      <div class="hd">我的视角 · LENS</div>
+      <div class="lead">告诉它<span class="em">按我哪个角度</span>提炼</div>
+      <div class="panel">
+        <h3>我最关心的</h3>
+        <p>选中的角度会让提炼更贴近你。系统也会从你的反应里自动校准。</p>
+        <div class="tag-row" id="lensTags"></div>
+      </div>
+      <div class="panel">
+        <h3>推送时间</h3>
+        <p>什么时候把「本周观点」送到你面前（MVP 阶段先用邮件/微信发链接）。</p>
+        <div class="tag-row" id="pushTags"></div>
+      </div>
+    </section>
+  </main>
+  <div class="footnote">数据存于本浏览器 · 点「导出到 Obsidian」生成可长期保存的笔记 · MVP 原型</div>
+</div>
+
+<script>
+const SEED = {
+  cards:[
+    {id:'c1',claim:'复利在「封装」，不在「多聊」——把重复活沉淀成 Skill/工作流才是积累',
+     src:'本周 5 篇 · 写高质量Skill / 沉淀skill / 把7步压成1步…',
+     badges:[{t:'+ 延续你上周的关注内核',k:'link'}]},
+    {id:'c2',claim:'脚手架 > 模型：胜负在「意图清晰度+约束+验收回路」，不在模型多强',
+     src:'本周 4 篇 · harness engineering / 显化意图 / Codex Goals…',
+     badges:[{t:'+ 你补过：模型不归我掌控，脚手架归我',k:'link'}]},
+    {id:'c3',claim:'人退出执行、守住判断——AI 越能干，越要把判断留给自己',
+     src:'本周 4 篇 · PM靠近代码 / 增强自我而非取代…',
+     badges:[{t:'↔ 和「把判断封装成skill」存在张力',k:'conflict'}]},
+  ],
+  thread:[],
+  lens:['AI落地成真业务','Agent架构演进','怎么把判断沉淀成系统','哪些是泡沫哪些是真趋势','个人如何用AI放大'],
+  lensOn:['怎么把判断沉淀成系统','个人如何用AI放大'],
+  push:['周六早','周日晚','工作日通勤'],
+  pushOn:['周日晚'],
+  feeds:[]
+};
+const KEY='internalizer_v2';
+let S = load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||structuredClone(SEED)}catch(e){return structuredClone(SEED)}}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+function resetDemo(){if(confirm('清空本地数据，恢复 demo 初始状态？')){S=structuredClone(SEED);save();renderAll()}}
+
+// tabs
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  document.getElementById(t.dataset.v).classList.add('active');
+});
+
+const REACTS=[['agree','👍 同意'],['rebut','⚔️ 反驳'],['idea','💡 联想']];
+function renderCards(){
+  const wrap=document.getElementById('cards');
+  S.reactions=S.reactions||{};
+  const allDone=S.cards.every(c=>S.reactions[c.id]&&S.reactions[c.id].tag);
+  if(allDone){
+    wrap.innerHTML=`<div class="done-banner"><div class="big">✓ 本周已内化</div>脉络已更新——已自动导出一份到下载文件夹，拖进 Obsidian 即可长期保存。</div>`;
+    document.getElementById('cardCount').textContent=S.cards.length;
+    if(!S.exported){S.exported=true;save();exportObsidian(true);}
+    return;
+  }
+  wrap.innerHTML=S.cards.map(c=>{
+    const r=S.reactions[c.id]||{};
+    return `<div class="card ${r.tag?'done':''}" id="card-${c.id}">
+      <div class="claim">${c.claim}</div>
+      <div class="badges">${c.badges.map(b=>`<span class="badge ${b.k}">${b.t}</span>`).join('')}</div>
+      <div class="src">${c.src}</div>
+      <div class="react">${REACTS.map(([k,l])=>`<div class="chip ${r.tag===k?'sel':''}" onclick="pick('${c.id}','${k}')">${l}</div>`).join('')}</div>
+      <textarea id="ta-${c.id}" placeholder="回一句话（可选）：你怎么想？" oninput="typed('${c.id}')">${r.note||''}</textarea>
+      <div class="cardfoot"><span class="saved" id="sv-${c.id}">已存入脉络 ✓</span>
+        <button class="btn" onclick="commit('${c.id}')">记下，下一条</button></div>
+    </div>`;
+  }).join('');
+}
+function pick(id,tag){S.reactions=S.reactions||{};S.reactions[id]=S.reactions[id]||{};S.reactions[id].tag=tag;save();
+  document.querySelectorAll(`#card-${id} .chip`).forEach(c=>c.classList.remove('sel'));
+  event.target.classList.add('sel');}
+function typed(id){S.reactions=S.reactions||{};S.reactions[id]=S.reactions[id]||{};S.reactions[id].note=document.getElementById('ta-'+id).value;save();}
+function commit(id){
+  const r=(S.reactions||{})[id];
+  if(!r||!r.tag){alert('先选一个反应（同意/反驳/联想）');return;}
+  const c=S.cards.find(x=>x.id===id);
+  const map={agree:'同意',rebut:'反驳',idea:'联想'};
+  S.thread.unshift({wk:'第 1 周 · 我的反应',op:c.claim,meta:`你的反应：${map[r.tag]}${r.note?' — 「'+r.note+'」':''}`});
+  const sv=document.getElementById('sv-'+id);if(sv){sv.classList.add('show');}
+  save();setTimeout(()=>{renderCards();renderThread();},450);
+}
+function renderThread(){
+  const el=document.getElementById('threadList');
+  if(!S.thread.length){el.innerHTML=`<div class="empty">脉络还是空的——去「本周」对观点做反应，它会一条条长在这里。</div>`;el.style.paddingLeft='0';return;}
+  el.style.paddingLeft='22px';
+  el.innerHTML=S.thread.map(n=>
+    `<div class="node"><div class="wk">${n.wk}</div><div class="op">${n.op}</div><div class="meta">${n.meta}</div></div>`).join('');
+}
+function renderFeed(){
+  const l=document.getElementById('feedList');
+  l.innerHTML=S.feeds.length?S.feeds.map(f=>`<div class="feeditem">${f}</div>`).join(''):`<div class="empty">还没投喂任何文章。</div>`;
+}
+function addFeed(){const i=document.getElementById('feedUrl');const v=i.value.trim();if(!v)return;S.feeds.unshift(v);i.value='';save();renderFeed();}
+function renderLens(){
+  document.getElementById('lensTags').innerHTML=S.lens.map(t=>`<div class="vtag ${S.lensOn.includes(t)?'on':''}" onclick="togLens('${t}')">${t}</div>`).join('');
+  document.getElementById('pushTags').innerHTML=S.push.map(t=>`<div class="vtag ${S.pushOn.includes(t)?'on':''}" onclick="togPush('${t}')">${t}</div>`).join('');
+}
+function togLens(t){const i=S.lensOn.indexOf(t);i>=0?S.lensOn.splice(i,1):S.lensOn.push(t);save();renderLens();}
+function togPush(t){S.pushOn=[t];save();renderLens();}
+function pad(n){return n<10?'0'+n:''+n}
+function genMarkdown(){
+  const map={agree:'同意',rebut:'反驳',idea:'联想'};
+  let md='# AI 内化器 · 我的观点账本\n\n> 由「AI 内化器」原型导出。每条都是我对观点卡的真实反应，按时间累积。\n\n';
+  md+='## 脉络（我的观点演变）\n\n';
+  if(!S.thread.length){md+='_（还没有反应）_\n\n';}
+  else{S.thread.forEach(n=>{md+=`- **${n.wk}** — ${n.op}\n  - ${n.meta}\n`;});md+='\n';}
+  md+='## 本周观点卡 + 我的反应\n\n';
+  S.cards.forEach(c=>{
+    const r=(S.reactions||{})[c.id]||{};
+    md+=`### ${c.claim}\n`;
+    md+=`- 来源：${c.src}\n`;
+    if(r.tag){md+=`- 我的反应：**${map[r.tag]}**${r.note?' — 「'+r.note+'」':''}\n`;}
+    else{md+=`- 我的反应：_（未反应）_\n`;}
+    md+='\n';
+  });
+  md+='## 我关注的角度\n\n'+(S.lensOn||[]).map(t=>'- '+t).join('\n')+'\n';
+  return md;
+}
+function exportObsidian(silent){
+  const md=genMarkdown();
+  const blob=new Blob([md],{type:'text/markdown;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='AI内化器-观点账本.md';
+  document.body.appendChild(a);a.click();a.remove();
+  if(!silent)alert('已导出「AI内化器-观点账本.md」到下载文件夹。\n\n把它拖进你的 Obsidian Vault/AI 内化器/ 即可长期保存。');
+}
+function renderAll(){renderCards();renderThread();renderFeed();renderLens();}
+renderAll();
+</script>
+</body>
+</html>
